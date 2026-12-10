@@ -242,7 +242,10 @@ void write_to_tok(uint8_t *tok, pcas_ast_t *expression, pcas_error_t *err) {
 
         /*Write to var*/
         bin = export_to_binary(expression, &bin_len, ti_table, err);
-        ti_Write(bin, bin_len, 1, var);
+        if(bin != NULL) {
+            ti_Write(bin, bin_len, 1, var);
+            free(bin);
+        }
 
         /*If var is a yvar, enable it*/
         if(var <= 9) {

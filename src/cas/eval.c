@@ -52,6 +52,7 @@ static bool eval_commutative(pcas_ast_t *e, unsigned short flags) {
                 mp_int_mul(b, c, second);
 
                 num = mp_int_alloc();
+                mp_int_init(num);
                 mp_int_add(first, second, num);
 
                 den = mp_int_alloc();
@@ -185,6 +186,279 @@ static bool eval_div_mult(pcas_ast_t *num, pcas_ast_t *den, unsigned short flags
     return changed;
 }
 
+/* Helper: extract numeric rational from NODE_NUMBER or OP_DIV(num, den) */
+static bool eval_extract_rat(pcas_ast_t *n, mp_rat *out) {
+    if(n->type == NODE_NUMBER) {
+        *out = num_Copy(n->op.num);
+        return true;
+    }
+    if(isoptype(n, OP_DIV)) {
+        pcas_ast_t *a = ast_ChildGet(n, 0);
+        pcas_ast_t *b = ast_ChildGet(n, 1);
+        if(a != NULL && b != NULL && a->type == NODE_NUMBER && b->type == NODE_NUMBER &&
+           mp_rat_compare_zero(b->op.num) != 0) {
+            mp_rat r = num_FromInt(1);
+            mp_rat_div(a->op.num, b->op.num, r);
+            *out = r;
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Helper: parse a single polynomial term into (symbol, degree 0..4, rational coeff) */
+static bool eval_extract_monomial(pcas_ast_t *term, Symbol *var_sym, bool *has_var, int *deg_out, mp_rat *coeff_out) {
+    mp_rat r;
+
+    if(eval_extract_rat(term, &r)) {
+        *deg_out = 0;
+        *coeff_out = r;
+        return true;
+    }
+
+    if(term->type == NODE_SYMBOL && term->op.symbol < SYM_IMAG) {
+        if(*has_var && *var_sym != term->op.symbol)
+            return false;
+        *var_sym = term->op.symbol;
+        *has_var = true;
+        *deg_out = 1;
+        *coeff_out = num_FromInt(1);
+        return true;
+    }
+
+    if(isoptype(term, OP_POW)) {
+        pcas_ast_t *base = ast_ChildGet(term, 0);
+        pcas_ast_t *exp = ast_ChildGet(term, 1);
+        mp_small k, d;
+        if(base != NULL && exp != NULL &&
+           base->type == NODE_SYMBOL && base->op.symbol < SYM_IMAG &&
+           exp->type == NODE_NUMBER && mp_rat_is_integer(exp->op.num) &&
+           mp_rat_to_ints(exp->op.num, &k, &d) == MP_OK && d == 1 && k >= 0 && k <= 4) {
+            if(k > 0) {
+                if(*has_var && *var_sym != base->op.symbol)
+                    return false;
+                *var_sym = base->op.symbol;
+                *has_var = true;
+            }
+            *deg_out = (int)k;
+            *coeff_out = num_FromInt(1);
+            return true;
+        }
+        return false;
+    }
+
+    if(isoptype(term, OP_MULT)) {
+        pcas_ast_t *c;
+        mp_rat acc = num_FromInt(1);
+        int deg = 0;
+
+        for(c = opbase(term); c != NULL; c = c->next) {
+            if(eval_extract_rat(c, &r)) {
+                mp_rat_mul(acc, r, acc);
+                num_Cleanup(r);
+            } else if(c->type == NODE_SYMBOL && c->op.symbol < SYM_IMAG) {
+                if(*has_var && *var_sym != c->op.symbol) {
+                    num_Cleanup(acc);
+                    return false;
+                }
+                *var_sym = c->op.symbol;
+                *has_var = true;
+                deg += 1;
+            } else if(isoptype(c, OP_POW)) {
+                pcas_ast_t *base = ast_ChildGet(c, 0);
+                pcas_ast_t *exp = ast_ChildGet(c, 1);
+                mp_small k, d;
+                if(base != NULL && exp != NULL &&
+                   base->type == NODE_SYMBOL && base->op.symbol < SYM_IMAG &&
+                   exp->type == NODE_NUMBER && mp_rat_is_integer(exp->op.num) &&
+                   mp_rat_to_ints(exp->op.num, &k, &d) == MP_OK && d == 1 && k >= 0 && k <= 4) {
+                    if(k > 0) {
+                        if(*has_var && *var_sym != base->op.symbol) {
+                            num_Cleanup(acc);
+                            return false;
+                        }
+                        *var_sym = base->op.symbol;
+                        *has_var = true;
+                        deg += (int)k;
+                    }
+                } else {
+                    num_Cleanup(acc);
+                    return false;
+                }
+            } else {
+                num_Cleanup(acc);
+                return false;
+            }
+
+            if(deg > 4) {
+                num_Cleanup(acc);
+                return false;
+            }
+        }
+
+        *deg_out = deg;
+        *coeff_out = acc;
+        return true;
+    }
+
+    return false;
+}
+
+/* Cancels exact linear factors from polynomial quotients, e.g. (X^2-9)/(X-3) -> X+3 */
+static bool eval_div_poly_linear(pcas_ast_t *e, pcas_ast_t *num, pcas_ast_t *den) {
+    pcas_ast_t *d0, *d1, *c;
+    Symbol var_sym = SYM_INVALID;
+    bool has_var = false;
+    mp_rat p = NULL, q = NULL;
+    mp_rat coeffs[5] = {NULL, NULL, NULL, NULL, NULL};
+    mp_rat quot[5] = {NULL, NULL, NULL, NULL, NULL};
+    mp_rat root = NULL, rem = NULL;
+    int deg = -1, k;
+    bool ok = true;
+
+    if(!isoptype(num, OP_ADD) || !isoptype(den, OP_ADD))
+        return false;
+
+    d0 = opbase(den);
+    if(d0 == NULL || d0->next == NULL || d0->next->next != NULL)
+        return false;
+    d1 = d0->next;
+
+    p = num_FromInt(0);
+    q = num_FromInt(0);
+
+    for(k = 0; k < 2; k++) {
+        pcas_ast_t *dt = (k == 0) ? d0 : d1;
+        int td = 0;
+        mp_rat tc = NULL;
+        if(!eval_extract_monomial(dt, &var_sym, &has_var, &td, &tc) || td > 1) {
+            if(tc) num_Cleanup(tc);
+            ok = false;
+            break;
+        }
+        if(td == 1)
+            mp_rat_add(p, tc, p);
+        else
+            mp_rat_add(q, tc, q);
+        num_Cleanup(tc);
+    }
+
+    if(!ok || !has_var || mp_rat_compare_zero(p) == 0 || mp_rat_compare_zero(q) == 0) {
+        num_Cleanup(p);
+        num_Cleanup(q);
+        return false;
+    }
+
+    for(k = 0; k < 5; k++)
+        coeffs[k] = num_FromInt(0);
+
+    for(c = opbase(num); c != NULL; c = c->next) {
+        int td = 0;
+        mp_rat tc = NULL;
+        if(!eval_extract_monomial(c, &var_sym, &has_var, &td, &tc)) {
+            if(tc) num_Cleanup(tc);
+            ok = false;
+            break;
+        }
+        mp_rat_add(coeffs[td], tc, coeffs[td]);
+        num_Cleanup(tc);
+    }
+
+    if(ok) {
+        for(k = 4; k >= 0; k--) {
+            if(mp_rat_compare_zero(coeffs[k]) != 0) {
+                deg = k;
+                break;
+            }
+        }
+    }
+
+    if(!ok || deg < 1) {
+        for(k = 0; k < 5; k++) num_Cleanup(coeffs[k]);
+        num_Cleanup(p);
+        num_Cleanup(q);
+        return false;
+    }
+
+    /* Synthetic division by root = -q / p */
+    root = num_FromInt(1);
+    mp_rat_div(q, p, root);
+    mp_rat_neg(root, root);
+
+    rem = num_Copy(coeffs[deg]);
+    for(k = deg - 1; k >= 0; k--) {
+        quot[k] = num_Copy(rem);
+        mp_rat_mul(rem, root, rem);
+        mp_rat_add(rem, coeffs[k], rem);
+    }
+
+    if(mp_rat_compare_zero(rem) == 0) {
+        pcas_ast_t *sum = ast_MakeOperator(OP_ADD);
+
+        for(k = deg - 1; k >= 0; k--) {
+            mp_rat_div(quot[k], p, quot[k]);
+            mp_rat_reduce(quot[k]);
+            if(mp_rat_compare_zero(quot[k]) == 0)
+                continue;
+
+            pcas_ast_t *coeff_node;
+            if(mp_rat_is_integer(quot[k])) {
+                coeff_node = ast_MakeNumber(num_Copy(quot[k]));
+            } else {
+                mp_rat cn = num_FromInt(1);
+                mp_rat cd = num_FromInt(1);
+                mp_int_copy(&quot[k]->num, &cn->num);
+                mp_int_copy(&quot[k]->den, &cd->num);
+                coeff_node = ast_MakeBinary(OP_DIV, ast_MakeNumber(cn), ast_MakeNumber(cd));
+            }
+
+            if(k == 0) {
+                ast_ChildAppend(sum, coeff_node);
+            } else {
+                pcas_ast_t *vpart = (k == 1)
+                    ? ast_MakeSymbol((char)var_sym)
+                    : ast_MakeBinary(OP_POW, ast_MakeSymbol((char)var_sym), ast_MakeNumber(num_FromInt(k)));
+                if(is_ast_int(coeff_node, 1)) {
+                    ast_Cleanup(coeff_node);
+                    ast_ChildAppend(sum, vpart);
+                } else {
+                    ast_ChildAppend(sum, ast_MakeBinary(OP_MULT, coeff_node, vpart));
+                }
+            }
+        }
+
+        if(opbase(sum) == NULL) {
+            ast_Cleanup(sum);
+            replace_node(e, ast_MakeNumber(num_FromInt(0)));
+        } else if(opbase(sum)->next == NULL) {
+            replace_node(e, ast_ChildRemoveIndex(sum, 0));
+            ast_Cleanup(sum);
+        } else {
+            replace_node(e, sum);
+        }
+
+        for(k = 0; k < 5; k++) {
+            num_Cleanup(coeffs[k]);
+            if(quot[k]) num_Cleanup(quot[k]);
+        }
+        num_Cleanup(root);
+        num_Cleanup(rem);
+        num_Cleanup(p);
+        num_Cleanup(q);
+        return true;
+    }
+
+    for(k = 0; k < 5; k++) {
+        num_Cleanup(coeffs[k]);
+        if(quot[k]) num_Cleanup(quot[k]);
+    }
+    num_Cleanup(root);
+    num_Cleanup(rem);
+    num_Cleanup(p);
+    num_Cleanup(q);
+    return false;
+}
+
 static bool eval_div(pcas_ast_t *e, unsigned short flags) {
     pcas_ast_t *num, *den;
 
@@ -274,6 +548,9 @@ static bool eval_div(pcas_ast_t *e, unsigned short flags) {
     }
 
     if(eval_div_mult(num, den, flags))
+        return true;
+
+    if(eval_div_poly_linear(e, num, den))
         return true;
 
     if(num->type != NODE_NUMBER || den->type != NODE_NUMBER)
@@ -532,6 +809,12 @@ static bool eval_log(pcas_ast_t *e, unsigned short flags) {
         /*log(1) = 0*/
         if(is_ast_int(val, 1)) {
             replace_node(e, ast_MakeNumber(num_FromInt(0)));
+            return true;
+        }
+
+        /*log_b(b) = 1 (e.g. ln(e) = 1 -> ln(e^(3X)) = 3X)*/
+        if(ast_Compare(base, val)) {
+            replace_node(e, ast_MakeNumber(num_FromInt(1)));
             return true;
         }
 

@@ -35,6 +35,9 @@ static bool _expand(pcas_ast_t *e, unsigned char flags) {
     bool did_change = false;
     bool intermediate_change = false;
 
+    if(e == NULL || e->type != NODE_OPERATOR)
+        return false;
+
     for(i = 0; i < ast_ChildLength(e); i++)
         did_change |= _expand(ast_ChildGet(e, i), flags);
 
@@ -66,6 +69,9 @@ static bool _expand(pcas_ast_t *e, unsigned char flags) {
 
                             if(should_expand) {
                                 pcas_ast_t *combined = combine(ichild, jchild);
+
+                                /*Keep intermediate polynomials compact on TI-84 RAM*/
+                                simplify(combined, SIMP_COMMUTATIVE | SIMP_EVAL | SIMP_LIKE_TERMS);
 
                                 ast_ChildAppend(e, combined);
 
@@ -105,7 +111,7 @@ static bool _expand(pcas_ast_t *e, unsigned char flags) {
             continue;
         }
 
-        if(optype(e) == OP_POW) {
+        if(isoptype(e, OP_POW)) {
             pcas_ast_t *base, *power;
 
             base = ast_ChildGet(e, 0);
@@ -150,18 +156,19 @@ static bool _expand(pcas_ast_t *e, unsigned char flags) {
             }
 
             if(flags & EXP_EXPAND_POWERS) {
-                mp_int val;
+                mp_small exp_val, exp_den;
                 pcas_ast_t *replacement;
 
-                if(isoptype(base, OP_ADD) && mp_rat_is_integer(power->op.num)) {
-                    val = &power->op.num->num;
+                if(isoptype(base, OP_ADD) &&
+                   power->type == NODE_NUMBER &&
+                   mp_rat_is_integer(power->op.num) &&
+                   mp_rat_to_ints(power->op.num, &exp_val, &exp_den) == MP_OK &&
+                   exp_den == 1 && exp_val > 1 && exp_val <= 16) {
                     replacement = ast_MakeOperator(OP_MULT);
 
-                    while(mp_int_compare_zero(val) > 0) {
-
+                    while(exp_val > 0) {
                         ast_ChildAppend(replacement, ast_Copy(base));
-
-                        mp_int_sub_value(val, 1, val);
+                        exp_val--;
                     }
 
                     replace_node(e, replacement);

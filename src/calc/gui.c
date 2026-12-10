@@ -922,6 +922,7 @@ void execute_derivative() {
             write_to_dropdown_index(to_drop->index, expression, &err);
 
             ast_Cleanup(expression);
+            ast_Cleanup(respect_to);
 
             if(err == E_SUCCESS) {
                 console_write("Success.");
