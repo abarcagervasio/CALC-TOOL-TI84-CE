@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/abarcagervasio/CALC-TOOL-TI84-CE/releases/latest">
-      <img src="https://img.shields.io/github/v/release/abarcagervasio/CALC-TOOL-TI84-CE?label=Latest%20Release&color=6f42c1" alt="Latest Release">
+      <img src="https://img.shields.io/github/v/release/abarcagervasio/CALC-TOOL-TI84-CE?label=Latest%20Release&color=brightgreen" alt="Latest Release">
     </a>
     <img src="https://img.shields.io/badge/Platform-TI--84%20Plus%20CE-blue" alt="TI-84 Plus CE">
     <a href="LICENSE">
@@ -226,4 +226,6 @@ Direct link: [https://buymeacoffee.com/gervasio](https://buymeacoffee.com/gervas
 
 ---
 
-**License:** Released under the MIT License — see [`LICENSE`](LICENSE) for details.
+## License
+
+Released under the MIT License — see [`LICENSE`](LICENSE) for details.
