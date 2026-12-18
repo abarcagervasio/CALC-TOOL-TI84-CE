@@ -8,6 +8,11 @@
     <img src="https://img.shields.io/badge/Version-1.1-informational" alt="Version">
     <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
   </p>
+  <p>
+    <a href="https://buymeacoffee.com/gervasio" target="_blank">
+      <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20My%20Work-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee">
+    </a>
+  </p>
 </div>
 
 ---
@@ -144,6 +149,20 @@ After execution, `Ans` is set to `1` on success or `0` on failure.
 - [ ] Partial fraction decomposition for rational integrands
 - [ ] Trigonometric substitution ($\sqrt{a^2 - x^2}$, $\sqrt{a^2 + x^2}$, $\sqrt{x^2 - a^2}$)
 - [ ] Symbolic equation solving
+
+---
+
+## Support My Work
+
+If **CALC-TOOL-TI84-CE** helped you in your calculus classes or saved you time on your TI-84 Plus CE, consider supporting ongoing development of this project and future open-source STEM tools:
+
+<p>
+  <a href="https://buymeacoffee.com/gervasio" target="_blank">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20My%20Work-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee">
+  </a>
+</p>
+
+Direct link: [https://buymeacoffee.com/gervasio](https://buymeacoffee.com/gervasio)
 
 ---
 
