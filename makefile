@@ -2,10 +2,10 @@
 # Makefile Options
 # ----------------------------
 
-NAME         = PCAS
+NAME         = CALCTOOL
 COMPRESSED   = YES
 ICON         = iconc.png
-DESCRIPTION  = "PineappleCAS"
+DESCRIPTION  = "CALC-TOOL-TI84-CE"
 
 CFLAGS       = -Wall -Oz
 CXXFLAGS     = -Wall -Oz

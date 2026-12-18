@@ -10,7 +10,7 @@
 
 #include "../ast.h"
 
-/*Checks if Ans is trying to call a function of PCAS*/
+/*Checks if Ans is trying to call a function of CALCTOOL*/
 bool interface_Valid();
 /*Run function specified by Ans variable without gui*/
 void interface_Run();

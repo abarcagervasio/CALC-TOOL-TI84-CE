@@ -87,15 +87,15 @@ General exponential $u$-substitution, cyclic integration by parts, and polynomia
 ## Installation
 
 > [!IMPORTANT]
-> **TI-84 Plus CE OS 5.5+ Requirement:** Calculators running **OS 5.5 or newer** have ASM execution disabled by default and **require the [arTIfiCE](https://yvantt.github.io/arTIfiCE/) jailbreak/shell program** (or a compatible launcher such as Cesium) to run ASM/C programs like `PCAS.8xp`.
+> **TI-84 Plus CE OS 5.5+ Requirement:** Calculators running **OS 5.5 or newer** have ASM execution disabled by default and **require the [arTIfiCE](https://yvantt.github.io/arTIfiCE/) jailbreak/shell program** (or a compatible launcher such as Cesium) to run ASM/C programs like `CALCTOOL.8xp`.
 
-1. Download **`PCAS.8xp`** from the [Releases](https://github.com/abarcagervasio/CALC-TOOL-TI84-CE/releases) page (or build it from source below).
+1. Download **`CALCTOOL.8xp`** from the [Releases](https://github.com/abarcagervasio/CALC-TOOL-TI84-CE/releases) page (or build it from source below).
 2. Download the [TI-84 Plus CE C Libraries](https://github.com/CE-Programming/libraries/releases) (`clibs.8xg`).
 3. Connect your calculator to your computer with **TI Connect CE**.
-4. Send **`clibs.8xg`** and **`PCAS.8xp`** to your calculator and store **`PCAS.8xp` in Archive memory** (archiving prevents `ERR:MEMORY` and keeps RAM free for CAS operations).
-5. Launch **`PCAS`**:
-   - **OS 5.5+:** Open **arTIfiCE** (via `APPS` &rarr; `CabriJr` &rarr; `ARTFICE`) and select **`PCAS`**.
-   - **OS 5.4 and earlier:** Run `Asm(prgmPCAS)` (or `prgmPCAS` on OS 5.3–5.4) from the `PRGM` menu.
+4. Send **`clibs.8xg`** and **`CALCTOOL.8xp`** to your calculator and store **`CALCTOOL.8xp` in Archive memory** (archiving prevents `ERR:MEMORY` and keeps RAM free for CAS operations).
+5. Launch **`CALCTOOL`**:
+   - **OS 5.5+:** Open **arTIfiCE** (via `APPS` &rarr; `CabriJr` &rarr; `ARTFICE`) and select **`CALCTOOL`**.
+   - **OS 5.4 and earlier:** Run `Asm(prgmCALCTOOL)` (or `prgmCALCTOOL` on OS 5.3–5.4) from the `PRGM` menu.
 
 ---
 
@@ -103,13 +103,13 @@ General exponential $u$-substitution, cyclic integration by parts, and polynomia
 
 ### On-Calculator GUI (`Y1` &rarr; `Y2`)
 1. Press **`Y=`** and enter your expression into **`Y1`** (for example, `(3X^2+1)(X^3+X)^4`).
-2. Launch **`PCAS`**.
+2. Launch **`CALCTOOL`**.
 3. Confirm **`Input`** is set to **`Y1`** and **`Output`** is set to **`Y2`** (or choose any `Y1`–`Y0`, `Str1`–`Str0`, or `Ans`).
 4. Select an operation on the left (**Simplify**, **Evaluate**, **Expand**, **Derivative**, or **Integral**), set options or the variable of differentiation/integration (default `X`), and press **`ENTER`** on the action button.
 5. Return to **`Y=`** to view the symbolic result in **`Y2`**.
 
 ### TI-Basic Scripting
-Store a command string in `Ans`, then launch `PCAS`:
+Store a command string in `Ans`, then launch `CALCTOOL`:
 
 | Operation | Command String in `Ans` | Description |
 | :--- | :--- | :--- |
@@ -133,7 +133,7 @@ After execution, `Ans` is set to `1` on success or `0` on failure.
    cd CALC-TOOL-TI84-CE
    make
    ```
-3. The compiled TI-84 Plus CE program is generated at **`bin/PCAS.8xp`**.
+3. The compiled TI-84 Plus CE program is generated at **`bin/CALCTOOL.8xp`**.
 
 ---
 
